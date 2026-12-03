@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #eceff4;
+    color: #111827;
+    -webkit-font-smoothing: antialiased;
+  }
+}

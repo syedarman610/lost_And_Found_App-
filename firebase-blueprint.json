@@ -1,0 +1,482 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-provisioned Campus Security staff allowlist record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the security staff member."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified campus security email address."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when security access was granted."
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private campus member account containing PII isolated to the owner and security admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified campus email address (private PII)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name shown alongside posted items and private chats."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "faculty", "security"],
+          "description": "Campus role; security role can only be set by verified admins."
+        },
+        "departmentOrYear": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Department name or graduation year."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "departmentOrYear", "createdAt", "updatedAt"]
+    },
+    "CampusItem": {
+      "title": "CampusItem",
+      "description": "Lost or found item listing posted by a verified campus user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document identifier."
+        },
+        "posterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the campus member who created the post."
+        },
+        "posterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the poster."
+        },
+        "posterRole": {
+          "type": "string",
+          "enum": ["Student", "Faculty", "Campus Security"],
+          "description": "Human-readable role label."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["lost", "found"],
+          "description": "Whether the item was lost or found."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "returned", "archived"],
+          "description": "Lifecycle status of the listing."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Short descriptive item title."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Electronics", "Keys & IDs", "Bags & Clothing", "Books & Notes", "Accessories", "Other"],
+          "description": "Item category."
+        },
+        "building": {
+          "type": "string",
+          "enum": [
+            "CSIT Department",
+            "Electrical Department",
+            "Cafeteria",
+            "Mechanical Department",
+            "UET Mosque",
+            "Parking",
+            "Civil Department",
+            "Computer System Department",
+            "CMS"
+          ],
+          "description": "Campus building or zone where the item was lost or found."
+        },
+        "spot": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Specific room, bench, or floor detail."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Item condition and context description."
+        },
+        "photo": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120000,
+          "description": "Safe photo URL or bounded compressed preview image."
+        },
+        "verificationQuestion": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Prompt used to verify ownership before starting a claim chat."
+        },
+        "heldBySecurity": {
+          "type": "boolean",
+          "description": "True when held in custody at the Campus Security Desk."
+        },
+        "securityRef": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Security custody reference code (e.g. SEC-1048)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "posterId",
+        "posterName",
+        "posterRole",
+        "type",
+        "status",
+        "title",
+        "category",
+        "building",
+        "spot",
+        "description",
+        "photo",
+        "verificationQuestion",
+        "heldBySecurity",
+        "securityRef",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Private 1-on-1 claim conversation between item poster and claimant.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic or generated conversation ID."
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced CampusItem ID."
+        },
+        "itemTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Snapshot title of the referenced item."
+        },
+        "posterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the item poster."
+        },
+        "posterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the item poster."
+        },
+        "posterRole": {
+          "type": "string",
+          "enum": ["Student", "Faculty", "Campus Security"],
+          "description": "Role label of the item poster."
+        },
+        "claimantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user claiming or returning the item."
+        },
+        "claimantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the claimant."
+        },
+        "claimantRole": {
+          "type": "string",
+          "enum": ["Student", "Faculty", "Campus Security"],
+          "description": "Role label of the claimant."
+        },
+        "verificationQuestion": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Ownership verification question copied from the item."
+        },
+        "verificationAnswer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Verification answer provided when opening the conversation."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "resolved", "closed"],
+          "description": "Conversation state."
+        },
+        "lastMessageText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Preview of the most recent message."
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "itemId",
+        "itemTitle",
+        "posterId",
+        "posterName",
+        "posterRole",
+        "claimantId",
+        "claimantName",
+        "claimantRole",
+        "verificationQuestion",
+        "verificationAnswer",
+        "status",
+        "lastMessageText",
+        "lastMessageAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single encrypted-in-transit message inside a private claim conversation.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Message ID."
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent conversation ID."
+        },
+        "posterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent conversation poster UID."
+        },
+        "claimantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent conversation claimant UID."
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the participant sending this message."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Message body."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["id", "conversationId", "posterId", "claimantId", "senderId", "text", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Abuse or privacy report queued for Campus Security review.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Report document ID."
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reported item ID."
+        },
+        "itemTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Reported item title snapshot."
+        },
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user filing the report."
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the reporter."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "Selected moderation reason."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "dismissed", "archived"],
+          "description": "Moderation outcome status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "itemId",
+        "itemTitle",
+        "reporterId",
+        "reporterName",
+        "reason",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server-managed Campus Security staff allowlist documents."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles containing email PII restricted to owner and admins."
+    },
+    "/items/{itemId}": {
+      "schema": { "$ref": "#/entities/CampusItem" },
+      "description": "Campus lost-and-found item listings."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Private 1-on-1 ownership verification and handoff threads."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Subcollection of private chat messages gated by parent conversation."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Moderation reports queue reviewed by Campus Security staff."
+    }
+  }
+}

@@ -1,0 +1,456 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Shared Primitives ──────────────────────────────────────────────────
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'syedarman0915@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidBuilding(building) {
+      return building in [
+        'CSIT Department',
+        'Electrical Department',
+        'Cafeteria',
+        'Mechanical Department',
+        'UET Mosque',
+        'Parking',
+        'Civil Department',
+        'Computer System Department',
+        'CMS'
+      ];
+    }
+
+    function isValidCategory(category) {
+      return category in [
+        'Electronics',
+        'Keys & IDs',
+        'Bags & Clothing',
+        'Books & Notes',
+        'Accessories',
+        'Other'
+      ];
+    }
+
+    function isValidRoleLabel(label) {
+      return label in ['Student', 'Faculty', 'Campus Security'];
+    }
+
+    // ── Entity Validation Blueprints ───────────────────────────────────────
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'departmentOrYear', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'departmentOrYear', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.role in ['student', 'faculty', 'security'] &&
+        data.departmentOrYear is string && data.departmentOrYear.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPhotoValue(photo) {
+      return photo is string &&
+        photo.size() <= 120000 &&
+        (
+          photo == '' ||
+          photo.matches('^(/src/assets/|data:image/(jpeg|png|webp);base64,|https://).*')
+        );
+    }
+
+    function isValidCampusItem(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'posterId', 'posterName', 'posterRole', 'type', 'status',
+          'title', 'category', 'building', 'spot', 'description', 'photo',
+          'verificationQuestion', 'heldBySecurity', 'securityRef', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'posterId', 'posterName', 'posterRole', 'type', 'status',
+          'title', 'category', 'building', 'spot', 'description', 'photo',
+          'verificationQuestion', 'heldBySecurity', 'securityRef', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == itemId &&
+        isValidId(data.id) &&
+        isValidId(data.posterId) &&
+        data.posterName is string && data.posterName.size() >= 1 && data.posterName.size() <= 80 &&
+        isValidRoleLabel(data.posterRole) &&
+        data.type in ['lost', 'found'] &&
+        data.status in ['active', 'returned', 'archived'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        isValidCategory(data.category) &&
+        isValidBuilding(data.building) &&
+        data.spot is string && data.spot.size() <= 160 &&
+        data.description is string && data.description.size() <= 1000 &&
+        isValidPhotoValue(data.photo) &&
+        data.verificationQuestion is string && data.verificationQuestion.size() <= 240 &&
+        data.heldBySecurity is bool &&
+        data.securityRef is string && data.securityRef.size() <= 40 &&
+        (
+          (!data.heldBySecurity && data.securityRef == '') ||
+          (data.heldBySecurity && data.securityRef.size() >= 4 && data.securityRef.matches('^SEC-[A-Z0-9\\-]+$'))
+        ) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, conversationId) {
+      return data.keys().hasAll([
+          'id', 'itemId', 'itemTitle', 'posterId', 'posterName', 'posterRole',
+          'claimantId', 'claimantName', 'claimantRole', 'verificationQuestion',
+          'verificationAnswer', 'status', 'lastMessageText', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'itemId', 'itemTitle', 'posterId', 'posterName', 'posterRole',
+          'claimantId', 'claimantName', 'claimantRole', 'verificationQuestion',
+          'verificationAnswer', 'status', 'lastMessageText', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id == conversationId &&
+        isValidId(data.id) &&
+        isValidId(data.itemId) &&
+        data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 120 &&
+        isValidId(data.posterId) &&
+        data.posterName is string && data.posterName.size() >= 1 && data.posterName.size() <= 80 &&
+        isValidRoleLabel(data.posterRole) &&
+        isValidId(data.claimantId) &&
+        data.claimantId != data.posterId &&
+        data.claimantName is string && data.claimantName.size() >= 1 && data.claimantName.size() <= 80 &&
+        isValidRoleLabel(data.claimantRole) &&
+        data.verificationQuestion is string && data.verificationQuestion.size() <= 240 &&
+        data.verificationAnswer is string && data.verificationAnswer.size() >= 1 && data.verificationAnswer.size() <= 500 &&
+        data.status in ['open', 'resolved', 'closed'] &&
+        data.lastMessageText is string && data.lastMessageText.size() <= 300 &&
+        data.lastMessageAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, conversationId, messageId) {
+      return data.keys().hasAll([
+          'id', 'conversationId', 'posterId', 'claimantId', 'senderId', 'text', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'conversationId', 'posterId', 'claimantId', 'senderId', 'text', 'createdAt'
+        ]) &&
+        data.id == messageId &&
+        isValidId(data.id) &&
+        data.conversationId == conversationId &&
+        isValidId(data.conversationId) &&
+        isValidId(data.posterId) &&
+        isValidId(data.claimantId) &&
+        isValidId(data.senderId) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidModerationReport(data, reportId) {
+      return data.keys().hasAll([
+          'id', 'itemId', 'itemTitle', 'reporterId', 'reporterName',
+          'reason', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'itemId', 'itemTitle', 'reporterId', 'reporterName',
+          'reason', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == reportId &&
+        isValidId(data.id) &&
+        isValidId(data.itemId) &&
+        data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 120 &&
+        isValidId(data.reporterId) &&
+        data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80 &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 200 &&
+        data.status in ['pending', 'dismissed', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ── /test/connection (Startup SDK connectivity probe) ──────────────────
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // ── /admins/{userId} (Server-provisioned security staff records) ───────
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ── /users/{userId} (Private PII-isolated profile) ─────────────────────
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role in ['student', 'faculty'] || isAdmin());
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'departmentOrYear', 'updatedAt']) &&
+            (incoming().role in ['student', 'faculty'] || (isAdmin() && incoming().role == 'security'))
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'departmentOrYear', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ── /items/{itemId} (Lost & Found Posts) ───────────────────────────────
+    match /items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (
+        existing().status in ['active', 'returned'] ||
+        existing().posterId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().status in ['active', 'returned'] ||
+        existing().posterId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidCampusItem(incoming(), itemId) &&
+        incoming().posterId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().heldBySecurity == false && incoming().securityRef == '' && incoming().posterRole in ['Student', 'Faculty']) ||
+          isAdmin()
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidCampusItem(incoming(), itemId) &&
+        incoming().id == existing().id &&
+        incoming().posterId == existing().posterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'heldBySecurity', 'securityRef', 'updatedAt'])
+          ) ||
+          (
+            existing().posterId == request.auth.uid &&
+            existing().status == 'active' &&
+            (
+              (
+                incoming().status == 'returned' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              ) ||
+              (
+                incoming().status == 'active' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'title', 'category', 'building', 'spot', 'description', 'photo', 'verificationQuestion', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        (existing().posterId == request.auth.uid || isAdmin());
+    }
+
+    // ── /conversations/{conversationId} & /messages/{messageId} ────────────
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && (
+        existing().posterId == request.auth.uid ||
+        existing().claimantId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        existing().posterId == request.auth.uid ||
+        existing().claimantId == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming(), conversationId) &&
+        incoming().claimantId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastMessageAt == request.time &&
+        exists(/databases/$(database)/documents/items/$(incoming().itemId)) &&
+        get(/databases/$(database)/documents/items/$(incoming().itemId)).data.posterId == incoming().posterId &&
+        get(/databases/$(database)/documents/items/$(incoming().itemId)).data.posterName == incoming().posterName &&
+        get(/databases/$(database)/documents/items/$(incoming().itemId)).data.posterRole == incoming().posterRole &&
+        get(/databases/$(database)/documents/items/$(incoming().itemId)).data.title == incoming().itemTitle &&
+        get(/databases/$(database)/documents/items/$(incoming().itemId)).data.status == 'active';
+
+      allow update: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming(), conversationId) &&
+        (existing().posterId == request.auth.uid || existing().claimantId == request.auth.uid) &&
+        existing().status == 'open' &&
+        incoming().id == existing().id &&
+        incoming().itemId == existing().itemId &&
+        incoming().itemTitle == existing().itemTitle &&
+        incoming().posterId == existing().posterId &&
+        incoming().posterName == existing().posterName &&
+        incoming().posterRole == existing().posterRole &&
+        incoming().claimantId == existing().claimantId &&
+        incoming().claimantName == existing().claimantName &&
+        incoming().claimantRole == existing().claimantRole &&
+        incoming().verificationQuestion == existing().verificationQuestion &&
+        incoming().verificationAnswer == existing().verificationAnswer &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().status == 'open' &&
+            incoming().lastMessageAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastMessageAt', 'updatedAt'])
+          ) ||
+          (
+            incoming().status in ['resolved', 'closed'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          (
+            get(/databases/$(database)/documents/conversations/$(conversationId)).data.posterId == request.auth.uid ||
+            get(/databases/$(database)/documents/conversations/$(conversationId)).data.claimantId == request.auth.uid
+          );
+
+        allow list: if isSignedIn() &&
+          existing().conversationId == conversationId &&
+          (
+            existing().posterId == request.auth.uid ||
+            existing().claimantId == request.auth.uid
+          );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), conversationId, messageId) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/conversations/$(conversationId)) &&
+          getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.status == 'open' &&
+          getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.posterId == incoming().posterId &&
+          getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.claimantId == incoming().claimantId &&
+          (
+            incoming().posterId == request.auth.uid ||
+            incoming().claimantId == request.auth.uid
+          ) &&
+          getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.lastMessageAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // ── /reports/{reportId} (Moderation Queue) ─────────────────────────────
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (
+        existing().reporterId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().reporterId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        isValidModerationReport(incoming(), reportId) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/items/$(incoming().itemId)) &&
+        get(/databases/$(database)/documents/items/$(incoming().itemId)).data.status != 'archived' &&
+        get(/databases/$(database)/documents/items/$(incoming().itemId)).data.title == incoming().itemTitle;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        isValidModerationReport(incoming(), reportId) &&
+        isAdmin() &&
+        existing().status == 'pending' &&
+        incoming().id == existing().id &&
+        incoming().itemId == existing().itemId &&
+        incoming().itemTitle == existing().itemTitle &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().reporterName == existing().reporterName &&
+        incoming().reason == existing().reason &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().status in ['dismissed', 'archived'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}
